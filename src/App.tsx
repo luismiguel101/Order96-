@@ -3,7 +3,7 @@ import {
   Search, Plus, Pencil, Trash2, Package, X, ExternalLink,
   ImageIcon, TrendingUp, AlertTriangle, PackageX, PackageCheck,
   Calendar, Truck, Tag, DollarSign, Hash, Link2, Save, ChevronLeft,
-  Filter, Boxes, Wallet, Sparkles, Ship, Box
+  Filter, Boxes, Wallet, Sparkles, Ship, Box, Lock
 } from 'lucide-react';
 import { supabase, uploadImage } from './lib/supabase';
 import type { InventoryItem, ItemCategory, ItemStatus } from './types/inventory';
@@ -123,6 +123,11 @@ const emptyProduct = (category: ItemCategory): Partial<InventoryItem> => ({
 /* ============================================================ */
 
 export default function InventoryApp() {
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
+    return localStorage.getItem('order96_authenticated') === 'true';
+  });
+  const [pinInput, setPinInput] = useState('');
+  const [pinError, setPinError] = useState(false);
   const [items, setItems]       = useState<InventoryItem[]>([]);
   const [sales, setSales]       = useState<any[]>([]);
   const [loading, setLoading]   = useState(true);
@@ -136,6 +141,52 @@ export default function InventoryApp() {
     const saved = localStorage.getItem('order96_exchange_rate');
     return saved ? parseFloat(saved) : 3.75;
   });
+
+  const handlePinSubmit = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (pinInput === '9696') {
+      setIsAuthenticated(true);
+      localStorage.setItem('order96_authenticated', 'true');
+      setPinError(false);
+      setPinInput('');
+    } else {
+      setPinError(true);
+      setPinInput('');
+      setTimeout(() => setPinError(false), 500);
+    }
+  };
+
+  const handleKeypadPress = (val: string) => {
+    if (val === 'clear') {
+      setPinInput('');
+    } else if (val === 'enter') {
+      handlePinSubmit();
+    } else {
+      if (pinInput.length < 4) {
+        const nextPin = pinInput + val;
+        setPinInput(nextPin);
+        if (nextPin.length === 4) {
+          setTimeout(() => {
+            if (nextPin === '9696') {
+              setIsAuthenticated(true);
+              localStorage.setItem('order96_authenticated', 'true');
+              setPinError(false);
+              setPinInput('');
+            } else {
+              setPinError(true);
+              setPinInput('');
+              setTimeout(() => setPinError(false), 500);
+            }
+          }, 150);
+        }
+      }
+    }
+  };
+
+  const handleLock = () => {
+    localStorage.removeItem('order96_authenticated');
+    setIsAuthenticated(false);
+  };
 
   // Load Google Fonts
   useEffect(() => {
@@ -356,6 +407,96 @@ export default function InventoryApp() {
   };
 
 
+  if (!isAuthenticated) {
+    return (
+      <div style={styles.lockScreen}>
+        <style>{globalCSS}</style>
+        <div className={`lock-card ${pinError ? 'shake' : ''}`} style={styles.lockCard}>
+          <div style={styles.lockIconWrap}>
+            <Lock size={28} style={{ color: ACCENT }} className="pulse-lock" />
+          </div>
+          <h1 style={{
+            fontFamily: '"UnifrakturMaguntia", cursive',
+            fontSize: '36px',
+            color: '#0e0e0e',
+            WebkitTextStroke: '1.2px #FBF7F0',
+            textShadow: '0 4px 8px rgba(0, 0, 0, 0.95), 0 0 12px rgba(0, 0, 0, 0.75)',
+            letterSpacing: '1.5px',
+            textAlign: 'center',
+            margin: '0 0 4px 0'
+          }}>Order96</h1>
+          <p style={styles.lockSubtitle}>Acceso Privado</p>
+          
+          <div style={{ width: '100%' }}>
+            <form onSubmit={handlePinSubmit} style={styles.lockForm}>
+              <input
+                type="password"
+                value={pinInput}
+                onChange={(e) => setPinInput(e.target.value.replace(/[^0-9]/g, ''))}
+                placeholder="••••"
+                maxLength={4}
+                style={styles.lockInput}
+                autoFocus
+                inputMode="numeric"
+                pattern="[0-9]*"
+              />
+            </form>
+            {pinError && (
+              <p style={{
+                color: '#9A3A2A',
+                fontSize: '12px',
+                marginTop: '8px',
+                textAlign: 'center',
+                fontWeight: 'bold',
+                letterSpacing: '0.05em'
+              }}>
+                PIN INCORRECTO
+              </p>
+            )}
+          </div>
+
+          <div style={styles.keypad}>
+            {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((num) => (
+              <button
+                key={num}
+                type="button"
+                onClick={() => handleKeypadPress(num.toString())}
+                style={styles.keypadBtn}
+                className="keypad-btn"
+              >
+                {num}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => handleKeypadPress('clear')}
+              style={{ ...styles.keypadBtn, color: '#9A3A2A' }}
+              className="keypad-btn"
+            >
+              C
+            </button>
+            <button
+              type="button"
+              onClick={() => handleKeypadPress('0')}
+              style={styles.keypadBtn}
+              className="keypad-btn"
+            >
+              0
+            </button>
+            <button
+              type="button"
+              onClick={() => handleKeypadPress('enter')}
+              style={styles.keypadBtnEnter}
+              className="keypad-btn-enter"
+            >
+              ✓
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div style={styles.page}>
       <style>{globalCSS}</style>
@@ -391,7 +532,7 @@ export default function InventoryApp() {
               </p>
             </div>
           </div>
-          <div style={{display: 'flex', gap: '8px'}}>
+          <div style={{display: 'flex', gap: '8px', alignItems: 'center'}}>
              <button 
                 style={styles.exchangeBtn} 
                 onClick={handleUpdateExchange}
@@ -399,36 +540,43 @@ export default function InventoryApp() {
               >
                 <DollarSign size={14} /> 1 = {exchangeRate.toFixed(2)} PEN
               </button>
-             {activeTab !== 'Ganancias' && activeTab !== 'Importaciones' && (
-               <button style={styles.addBtnDesktop} className="inv-add-desktop" onClick={() => setEditing(emptyProduct(activeTab === 'Empaque' ? 'Empaque' : 'Producto'))}>
-                 <Plus size={16} /> Nuevo
-               </button>
-             )}
+             <button 
+                style={styles.lockHeaderBtn} 
+                onClick={handleLock}
+                className="lock-header-btn"
+                title="Bloquear Aplicación"
+              >
+                <Lock size={14} />
+              </button>
           </div>
         </div>
 
         {/* Categories Tab */}
-        <div style={styles.categoryTabs}>
+        <div style={styles.categoryTabs} className="inv-category-tabs">
           <button 
             style={{...styles.categoryTab, ...(activeTab === 'Producto' ? styles.categoryTabActive : {})}}
+            className="inv-category-tab"
             onClick={() => { setActiveTab('Producto'); setBrandFilter('todas'); }}
           >
             <ShoppingBagIcon active={activeTab === 'Producto'} /> Productos
           </button>
           <button 
             style={{...styles.categoryTab, ...(activeTab === 'Empaque' ? styles.categoryTabActive : {})}}
+            className="inv-category-tab"
             onClick={() => { setActiveTab('Empaque'); setBrandFilter('todas'); }}
           >
             <Boxes size={18} /> Empaques
           </button>
           <button 
             style={{...styles.categoryTab, ...(activeTab === 'Ganancias' ? styles.categoryTabActive : {})}}
+            className="inv-category-tab"
             onClick={() => { setActiveTab('Ganancias'); }}
           >
             <TrendingUp size={18} /> Ganancias
           </button>
           <button 
             style={{...styles.categoryTab, ...(activeTab === 'Importaciones' ? styles.categoryTabActive : {})}}
+            className="inv-category-tab"
             onClick={() => { setActiveTab('Importaciones'); }}
           >
             <Ship size={18} /> Importaciones
@@ -463,8 +611,8 @@ export default function InventoryApp() {
 
       {/* Filters (only for inventory views) */}
       {activeTab !== 'Ganancias' && activeTab !== 'Importaciones' && (
-        <div style={styles.filterBar}>
-          <div style={styles.searchWrap}>
+        <div style={styles.filterBar} className="inv-filter-bar">
+          <div style={styles.searchWrap} className="inv-search-wrap">
             <Search size={16} style={{ color: '#9A9082' }} />
             <input
               value={query}
@@ -1226,7 +1374,11 @@ const globalCSS = `
   @media (min-width: 640px) { .inv-grid { grid-template-columns: repeat(2, 1fr); } }
   @media (min-width: 960px) { .inv-grid { grid-template-columns: repeat(3, 1fr); } }
   @media (min-width: 1280px) { .inv-grid { grid-template-columns: repeat(4, 1fr); } }
-  @media (min-width: 768px) { .inv-fab { display: none; } .inv-add-desktop { display: inline-flex !important; } }
+  
+  .inv-fab { transition: transform 0.2s, background-color 0.2s, box-shadow 0.2s !important; }
+  .inv-fab:hover { background-color: ${ACCENT} !important; color: ${CREAM} !important; transform: scale(1.08); box-shadow: 0 0 16px rgba(212, 175, 55, 0.5); }
+  .inv-fab:active { transform: scale(0.95); }
+
   .inv-chips-row::-webkit-scrollbar { display: none; }
   input:focus, button:focus { outline: 2px solid ${ACCENT}33; outline-offset: 2px; }
   input, select { color-scheme: dark; } /* Ensures date pickers etc are dark */
@@ -1278,6 +1430,119 @@ const globalCSS = `
   .modal-back-btn:hover {
     color: ${ACCENT} !important;
     transform: translateX(-2px);
+  }
+
+  /* PIN Lock screen animations & keypad */
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20%, 60% { transform: translateX(-8px); }
+    40%, 80% { transform: translateX(8px); }
+  }
+  .shake {
+    animation: shake 0.4s ease-in-out;
+  }
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.1); opacity: 0.8; }
+  }
+  .pulse-lock {
+    animation: pulse 2s infinite ease-in-out;
+  }
+  .keypad-btn {
+    transition: background-color 0.15s, transform 0.15s, border-color 0.15s, box-shadow 0.15s !important;
+  }
+  .keypad-btn:hover {
+    border-color: ${ACCENT}88 !important;
+    box-shadow: 0 0 8px ${ACCENT}15;
+  }
+  .keypad-btn:active {
+    transform: scale(0.92);
+    background-color: ${LINE} !important;
+  }
+  .keypad-btn-enter {
+    transition: background-color 0.15s, transform 0.15s, border-color 0.15s, box-shadow 0.15s !important;
+  }
+  .keypad-btn-enter:hover {
+    background-color: ${ACCENT}25 !important;
+    border-color: ${ACCENT} !important;
+    box-shadow: 0 0 10px ${ACCENT}33;
+  }
+  .keypad-btn-enter:active {
+    transform: scale(0.92);
+    background-color: ${ACCENT} !important;
+    color: #000000 !important;
+  }
+  .lock-header-btn {
+    transition: background-color 0.2s, border-color 0.2s, color 0.2s, transform 0.1s !important;
+  }
+  .lock-header-btn:hover {
+    background-color: #9A3A2A !important;
+    border-color: #EF4444 !important;
+    color: #FFFFFF !important;
+    transform: scale(1.05);
+  }
+  .lock-header-btn:active {
+    transform: scale(0.95);
+  }
+
+  /* Categories scroll on mobile */
+  .inv-category-tabs {
+    overflow-x: auto;
+    white-space: nowrap;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none; /* Firefox */
+  }
+  .inv-category-tabs::-webkit-scrollbar {
+    display: none; /* Chrome, Safari, Opera */
+  }
+  .inv-category-tab {
+    flex-shrink: 0;
+  }
+
+  /* Responsive styling for Landed Cost Dashboard */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .costs-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+  .form-grid {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 10px;
+  }
+  .inv-filter-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  @media (min-width: 768px) {
+    .inv-filter-bar {
+      flex-direction: row !important;
+      align-items: center;
+      justify-content: space-between;
+    }
+  }
+  @media (max-width: 960px) {
+    .kpi-grid {
+      grid-template-columns: repeat(2, 1fr) !important;
+    }
+  }
+  @media (max-width: 600px) {
+    .form-grid {
+      grid-template-columns: 1fr !important;
+    }
+    .kpi-grid {
+      grid-template-columns: 1fr !important;
+    }
+    .costs-grid {
+      grid-template-columns: 1fr !important;
+    }
   }
 `;
 
@@ -1547,5 +1812,119 @@ const styles: any = {
   emptyAnalytics: { display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', padding: '64px 24px', gap: 12 },
   sellBtn: { background: 'transparent', border: `1px solid ${ACCENT}`, color: ACCENT, borderRadius: 8, padding: '0 10px', height: 32, display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, fontWeight: 600, cursor: 'pointer' },
   sellBtnDisabled: { border: `1px solid ${LINE}`, color: SUB, cursor: 'not-allowed', opacity: 0.5 },
+  lockScreen: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: '100vh',
+    background: '#020202',
+    padding: '16px',
+    color: INK,
+    fontFamily: '"Manrope", -apple-system, system-ui, sans-serif',
+  },
+  lockCard: {
+    background: PAPER,
+    border: `1px solid ${ACCENT}55`,
+    borderRadius: 24,
+    padding: '32px 24px',
+    width: '100%',
+    maxWidth: 360,
+    textAlign: 'center',
+    boxShadow: `0 12px 40px rgba(0, 0, 0, 0.8), 0 0 20px ${ACCENT}15`,
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    gap: 16,
+  },
+  lockIconWrap: {
+    width: 64,
+    height: 64,
+    borderRadius: '50%',
+    background: `${ACCENT}15`,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    border: `1px solid ${ACCENT}33`,
+    marginBottom: 8,
+  },
+  lockSubtitle: {
+    fontSize: 12,
+    color: SUB,
+    fontWeight: 700,
+    letterSpacing: '0.2em',
+    margin: '-8px 0 8px 0',
+    textTransform: 'uppercase',
+  },
+  lockForm: {
+    width: '100%',
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+  },
+  lockInput: {
+    width: '100%',
+    textAlign: 'center',
+    background: CREAM,
+    border: `1px solid ${LINE}`,
+    borderRadius: 12,
+    padding: '14px',
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: INK,
+    letterSpacing: '8px',
+    outline: 'none',
+    boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.5)',
+    transition: 'border-color 0.2s',
+  },
+  keypad: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(3, 1fr)',
+    gap: 12,
+    width: '100%',
+    marginTop: 8,
+  },
+  keypadBtn: {
+    background: CREAM,
+    border: `1px solid ${LINE}`,
+    color: INK,
+    borderRadius: 16,
+    height: 52,
+    fontSize: 18,
+    fontWeight: 600,
+    cursor: 'pointer',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    fontFamily: 'inherit',
+    outline: 'none',
+  },
+  keypadBtnEnter: {
+    background: `${ACCENT}15`,
+    border: `1px solid ${ACCENT}44`,
+    color: ACCENT,
+    borderRadius: 16,
+    height: 52,
+    fontSize: 18,
+    fontWeight: 600,
+    cursor: 'pointer',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    fontFamily: 'inherit',
+    outline: 'none',
+  },
+  lockHeaderBtn: {
+    background: `${LINE}`,
+    border: `1px solid ${LINE}`,
+    color: SUB,
+    borderRadius: 999,
+    width: 32,
+    height: 32,
+    cursor: 'pointer',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    transition: 'background-color 0.2s, color 0.2s, border-color 0.2s',
+  },
 };
 

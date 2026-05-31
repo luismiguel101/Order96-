@@ -214,7 +214,7 @@ export default function LandedCostDashboard({ fmtMoney }: Props) {
         {showForm && (
           <div style={S.formCard}>
             <h4 style={S.formTitle}>Crear Importación</h4>
-            <div style={S.formGrid}>
+            <div style={S.formGrid} className="form-grid">
               <label style={S.fld}>
                 <span style={S.fldLabel}><Ship size={12} /> Nombre *</span>
                 <input value={form.name || ''} onChange={e => setForm(p => ({ ...p, name: e.target.value }))}
@@ -287,7 +287,7 @@ export default function LandedCostDashboard({ fmtMoney }: Props) {
 
       {/* ── KPI Cards ── */}
       {calc && (
-        <div style={S.kpiGrid}>
+        <div style={S.kpiGrid} className="kpi-grid">
           <KpiCard
             label="Inversión Real Total"
             value={fmtMoney(calc.inversionTotal, 'USD')}
@@ -329,7 +329,7 @@ export default function LandedCostDashboard({ fmtMoney }: Props) {
         expandedId={expandedId}
         setExpandedId={setExpandedId}
       >
-        <div style={S.costsGrid}>
+        <div style={S.costsGrid} className="costs-grid">
           <CostInput label="Flete Internacional" icon={<Ship size={13} />}
             tooltip="Monto pagado a DHL, FedEx, etc. por el envío aéreo/marítimo."
             value={active.freight} onChange={(v: string) => updateField('freight', v)} />
